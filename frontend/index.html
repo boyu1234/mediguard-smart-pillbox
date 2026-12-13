@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>藥安心 MediGuard｜智慧藥盒與服藥照護管理系統</title>
+  <link rel="stylesheet" href="/static/styles.css?v=8" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Login View -->
+    <section id="login-section" class="login-wrapper">
+      <div class="login-card">
+        <div class="brand-badge">ESP32-S3 IoT × 資訊管理實務專題</div>
+        <h1>藥安心 MediGuard</h1>
+        <p class="subtitle">智慧藥盒防誤服鎖扣、保存環境溫溼度監控與家屬照護系統</p>
+
+        <form id="login-form" class="form-stack">
+          <div class="field">
+            <label for="username">帳號</label>
+            <input id="username" name="username" type="text" required autocomplete="username" placeholder="請輸入帳號" />
+          </div>
+          <div class="field">
+            <label for="password">密碼</label>
+            <input id="password" name="password" type="password" required autocomplete="current-password" placeholder="請輸入密碼" />
+          </div>
+          <button type="submit" class="btn btn-primary btn-full">登入照護平台</button>
+          <p id="login-error" class="error-text hidden"></p>
+        </form>
+
+        <div class="demo-accounts">
+          <div class="demo-title">受評測試環境帳號（供 G5 角色權限實測）</div>
+          <div class="demo-buttons">
+            <button type="button" class="btn btn-outline btn-sm" id="fill-caregiver">
+              帶入主要照護者（可排程／遠端解鎖）
+            </button>
+            <button type="button" class="btn btn-outline btn-sm" id="fill-viewer">
+              帶入家屬檢視者（唯讀／不可修改）
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Main Dashboard View -->
+    <div id="dashboard-section" class="hidden">
+      <header class="topbar">
+        <div class="topbar-left">
+          <span class="logo-dot"></span>
+          <div>
+            <div class="topbar-title">藥安心 MediGuard</div>
+            <div class="topbar-sub" id="device-title">載入裝置中...</div>
+          </div>
+        </div>
+        <div class="topbar-right">
+          <span id="live-sync-badge" class="live-badge"><span class="live-dot"></span>即時同步中</span>
+          <span id="user-badge" class="role-badge"></span>
+          <button type="button" class="btn btn-outline btn-sm" id="btn-refresh">手動刷新</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="btn-logout">登出</button>
+        </div>
+      </header>
+
+      <main class="container">
+        <div id="toast" class="toast hidden"></div>
+
+        <!-- Alert Banner -->
+        <div id="env-alert-banner" class="alert-banner hidden"></div>
+
+        <!-- KPI Grid -->
+        <section class="kpi-grid">
+          <article class="kpi-card">
+            <div class="kpi-label">藥盒鎖扣狀態（SG90）</div>
+            <div class="kpi-value" id="kpi-lock">--</div>
+            <div class="kpi-meta" id="kpi-last-seen">尚未收到裝置連線</div>
+          </article>
+          <article class="kpi-card">
+            <div class="kpi-label">盒內溫度（DHT11）</div>
+            <div class="kpi-value" id="kpi-temp">-- °C</div>
+            <div class="kpi-meta" id="kpi-temp-limit">警戒上限：--</div>
+          </article>
+          <article class="kpi-card">
+            <div class="kpi-label">盒內濕度（DHT11）</div>
+            <div class="kpi-value" id="kpi-humidity">-- %</div>
+            <div class="kpi-meta" id="kpi-humidity-limit">警戒上限：--</div>
+          </article>
+          <article class="kpi-card">
+            <div class="kpi-label">開盒偵測（KY-018 光敏）</div>
+            <div class="kpi-value" id="kpi-lid">--</div>
+            <div class="kpi-meta" id="kpi-light-raw">ADC 讀值：--</div>
+          </article>
+          <article class="kpi-card">
+            <div class="kpi-label">近期服藥遵從率</div>
+            <div class="kpi-value" id="kpi-adherence">-- %</div>
+            <div class="kpi-meta" id="kpi-adherence-detail">已服藥 0 / 漏服 0</div>
+          </article>
+        </section>
+
+        <!-- Main Two-Column Content -->
+        <div class="main-grid">
+          <!-- Left: Schedules + Controls -->
+          <section class="card">
+            <div class="card-header">
+              <h2>每日服藥排程</h2>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button type="button" class="btn btn-warn btn-sm" id="btn-remote-unlock">
+                  遠端解鎖 SG90
+                </button>
+                <button type="button" class="btn btn-primary btn-sm" id="btn-remote-lock">
+                  遠端上鎖 SG90
+                </button>
+              </div>
+            </div>
+
+            <div id="schedule-list" class="schedule-list"></div>
+
+            <div class="divider"></div>
+            <h3>新增服藥排程</h3>
+            <form id="schedule-form" class="inline-form">
+              <div class="field">
+                <label for="med-name">藥品名稱</label>
+                <input id="med-name" type="text" placeholder="例如：降血壓藥 5mg" required />
+              </div>
+              <div class="field">
+                <label for="med-dosage">劑量</label>
+                <input id="med-dosage" type="text" placeholder="例如：1 顆" required />
+              </div>
+              <div class="field field-span-2">
+                <div class="time-picker-header">
+                  <label for="med-time">服藥時間 (24H 滑動選擇)</label>
+                  <div class="quick-offset-group">
+                    <span>快速設為</span>
+                    <input id="quick-offset-mins" type="number" min="1" max="180" value="2" class="quick-offset-input" aria-label="幾分鐘後" />
+                    <button type="button" class="btn btn-outline btn-xs" id="btn-time-plus-x">
+                      分鐘後
+                    </button>
+                  </div>
+                </div>
+                <div class="time-slider-box">
+                  <div class="time-display-row">
+                    <span id="med-time-display" class="time-big">08:30</span>
+                    <input id="med-time" type="time" value="08:30" required class="time-native" aria-label="服藥時間滾輪" />
+                  </div>
+                  <div class="slider-row">
+                    <span class="slider-label">時</span>
+                    <input id="med-hour-slider" type="range" min="0" max="23" value="8" />
+                    <span id="med-hour-val" class="slider-num">08</span>
+                  </div>
+                  <div class="slider-row">
+                    <span class="slider-label">分</span>
+                    <input id="med-min-slider" type="range" min="0" max="59" value="30" />
+                    <span id="med-min-val" class="slider-num">30</span>
+                  </div>
+                </div>
+              </div>
+              <div class="field">
+                <label for="med-window">允許視窗（分鐘）</label>
+                <input id="med-window" type="number" min="5" max="180" value="30" required />
+              </div>
+              <button type="submit" class="btn btn-primary" id="btn-add-schedule">新增排程</button>
+            </form>
+            <p id="viewer-hint" class="hint-text hidden">
+              目前為「家屬檢視者（viewer）」唯讀帳號：即使繞過前端送出寫入請求，後端 API 仍會以 HTTP 403 攔截並記錄稽核日誌。
+            </p>
+          </section>
+
+          <!-- Right: Device Thresholds & Security Check -->
+          <section class="card">
+            <div class="card-header">
+              <h2>藥品保存環境門檻設定</h2>
+            </div>
+            <form id="threshold-form" class="form-stack">
+              <div class="field">
+                <label for="th-temp">最高安全溫度 (°C)</label>
+                <input id="th-temp" type="number" step="0.5" min="10" max="45" required />
+              </div>
+              <div class="field">
+                <label for="th-hum">最高安全濕度 (%)</label>
+                <input id="th-hum" type="number" step="1" min="30" max="85" required />
+              </div>
+              <div class="field">
+                <label for="th-light">KY-018 開盒光敏門檻 (ADC 0–4095)</label>
+                <input id="th-light" type="number" step="50" min="100" max="4000" required />
+              </div>
+              <button type="submit" class="btn btn-primary" id="btn-save-thresholds">儲存裝置門檻</button>
+            </form>
+
+            <div class="divider"></div>
+            <div class="security-box">
+              <div class="security-title">G5 權限與防呆驗證快速測試</div>
+              <p class="hint-text">若以 Viewer 身分點擊下方按鈕，會直接向後端發送 <code>POST /api/devices/MEDIBOX-001/remote-unlock</code>，驗證伺服器確實回傳 403 拒絕且不更動資料庫。</p>
+              <button type="button" class="btn btn-outline btn-sm" id="btn-rbac-probe">
+                直接呼叫後端解鎖 API 測試
+              </button>
+            </div>
+          </section>
+        </div>
+
+        <!-- Tabs: Adherence / Environment / Audit Logs -->
+        <section class="card mt-lg">
+          <div class="tabs">
+            <button type="button" class="tab active" data-tab="adherence">服藥與開盒紀錄</button>
+            <button type="button" class="tab" data-tab="environment">溫溼度感測歷程</button>
+            <button type="button" class="tab" data-tab="audit">系統稽核與錯誤紀錄 (G6)</button>
+          </div>
+
+          <div id="tab-adherence" class="tab-panel">
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>時間 (台灣時間)</th>
+                    <th>事件類型</th>
+                    <th>對應藥品</th>
+                    <th>光敏開盒確認</th>
+                    <th>實體按鈕確認</th>
+                    <th>備註 / Event UUID</th>
+                  </tr>
+                </thead>
+                <tbody id="adherence-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div id="tab-environment" class="tab-panel hidden">
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>時間 (台灣時間)</th>
+                    <th>溫度 (°C)</th>
+                    <th>濕度 (%)</th>
+                    <th>光敏 ADC</th>
+                    <th>盒蓋狀態</th>
+                    <th>警示等級</th>
+                  </tr>
+                </thead>
+                <tbody id="env-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div id="tab-audit" class="tab-panel hidden">
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>時間 (台灣時間)</th>
+                    <th>來源</th>
+                    <th>操作者</th>
+                    <th>動作</th>
+                    <th>狀態</th>
+                    <th>詳細內容</th>
+                  </tr>
+                </thead>
+                <tbody id="audit-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script src="/static/app.js?v=8"></script>
+</body>
+</html>

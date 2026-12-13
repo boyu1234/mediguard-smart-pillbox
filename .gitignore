@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+htmlcov/
+.coverage
+
+# Environment & Secrets (G5: never commit secrets or credentials)
+.env
+.env.local
+firmware/mediguard_esp32s3/config.h
+
+# Runtime Data, Logs & Local Tools
+data/
+logs/
+tools/
+*.db
+*.db-journal
+*.log
+
+# IDE / OS / Word Temp
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+~$*.docx

@@ -1,0 +1,752 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MediGuard ESP32-S3-DevKitC-1 N16R8 實體接線圖</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    .wire {
+      fill: none;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      transition: opacity 0.2s ease, stroke-width 0.2s ease, filter 0.2s ease;
+      cursor: pointer;
+    }
+    .wire:hover {
+      stroke-width: 5 !important;
+      filter: drop-shadow(0 0 4px rgba(0, 0, 0, 0.35));
+    }
+    .module-box {
+      transition: opacity 0.2s ease, filter 0.2s ease;
+      cursor: pointer;
+    }
+    .dimmed {
+      opacity: 0.14 !important;
+    }
+    .highlighted {
+      opacity: 1 !important;
+      filter: drop-shadow(0 0 6px rgba(14, 165, 233, 0.45));
+    }
+    .pin-label {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 10.5px;
+      font-weight: 700;
+    }
+    .mod-title {
+      font-family: "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif;
+      font-size: 13px;
+      font-weight: 700;
+    }
+    .mod-sub {
+      font-family: "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif;
+      font-size: 10.5px;
+    }
+    .wire-tag {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 9.5px;
+      font-weight: 700;
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-4 md:p-6">
+  <div class="max-w-[1400px] mx-auto space-y-4">
+    <!-- Header -->
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 flex flex-wrap items-center justify-between gap-4">
+      <div>
+        <div class="flex items-center gap-2">
+          <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)]">ESP32-S3-DevKitC-1 N16R8</span>
+          <span class="text-xs text-[var(--muted-foreground)]">100% 官方 J1 / J3 實體排針順序（天線朝上、雙 USB-C 朝下）</span>
+        </div>
+        <h1 class="text-lg md:text-xl font-bold mt-1">藥安心 MediGuard — 實體麵包板與模組彩色接線圖</h1>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <label class="inline-flex items-center gap-2 text-xs px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--content)] cursor-pointer select-none">
+          <input id="toggle-rtc" type="checkbox" checked class="accent-[var(--primary)]" />
+          <span>顯示選配 DS3231 RTC</span>
+        </label>
+        <button id="btn-export-svg" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 cursor-pointer">
+          下載高解析 SVG 圖檔
+        </button>
+      </div>
+    </div>
+
+    <!-- Safety Warning Banner -->
+    <div class="bg-[var(--card)] border-l-4 border-amber-500 border-y border-r border-[var(--border)] rounded-r-xl p-3 text-xs flex flex-wrap items-center justify-between gap-2">
+      <div>
+        <strong class="text-amber-600 dark:text-amber-400">⚠ 通電前必做 2 件保命檢查：</strong>
+        <span>(1) 先獨立接 9V–12V 電源到 <strong>LM2596S</strong>，用三用電表旋轉藍色旋鈕將 <code>OUT+ / OUT-</code> 調校至 <strong>5.00V</strong> 後再接 SG90；</span>
+        <span>(2) <strong>LM2596S OUT-、SG90 棕線、ESP32-S3 GND</strong> 必須全部接在黑色共地匯流排上！</span>
+      </div>
+    </div>
+
+    <!-- Filter Bar -->
+    <div class="flex flex-wrap items-center gap-2" id="filter-bar">
+      <button data-group="all" class="filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold border border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer">全部顯示</button>
+      <button data-group="power" class="filter-btn px-3 py-1.5 rounded-lg text-xs font-medium border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--accent)] cursor-pointer">1. 3.3V 與共地電源</button>
+      <button data-group="servo" class="filter-btn px-3 py-1.5 rounded-lg text-xs font-medium border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--accent)] cursor-pointer">2. LM2596S ＋ SG90 舵機</button>
+      <button data-group="i2c" class="filter-btn px-3 py-1.5 rounded-lg text-xs font-medium border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--accent)] cursor-pointer">3. OLED ＋ DS3231 (I2C)</button>
+      <button data-group="sensors" class="filter-btn px-3 py-1.5 rounded-lg text-xs font-medium border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--accent)] cursor-pointer">4. DHT11 ＋ KY-018 光敏</button>
+      <button data-group="buttons" class="filter-btn px-3 py-1.5 rounded-lg text-xs font-medium border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--accent)] cursor-pointer">5. 三顆四腳按鈕</button>
+      <button data-group="indicators" class="filter-btn px-3 py-1.5 rounded-lg text-xs font-medium border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--accent)] cursor-pointer">6. KY-012 蜂鳴器 ＋ KY-016 RGB</button>
+    </div>
+
+    <!-- Main SVG Diagram Card -->
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-2 md:p-4 overflow-x-auto">
+      <div id="info-bar" class="mb-2 px-3 py-2 rounded-lg bg-[var(--content)] border border-[var(--border)] text-xs flex flex-wrap items-center justify-between gap-2">
+        <span id="info-text">提示：點擊上方分組按鈕可單獨高亮該組杜邦線；滑鼠點選圖中任一條線或零件可查看詳細接法。</span>
+        <span class="text-[var(--muted-foreground)] font-mono">紅=3.3V / 深紅粗=5.0V(SG90) / 黑=共地GND / 彩色=訊號線</span>
+      </div>
+
+      <svg id="wiring-svg" viewBox="0 0 1340 845" class="w-full min-w-[1020px] h-auto rounded-lg" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse">
+            <path d="M 20 0 L 0 0 0 20" fill="none" stroke="#94a3b8" stroke-opacity="0.12" stroke-width="1"/>
+          </pattern>
+          <linearGradient id="metal-shield" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#e2e8f0"/>
+            <stop offset="50%" stop-color="#cbd5e1"/>
+            <stop offset="100%" stop-color="#94a3b8"/>
+          </linearGradient>
+          <linearGradient id="pcb-black" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#1e293b"/>
+            <stop offset="100%" stop-color="#0f172a"/>
+          </linearGradient>
+          <linearGradient id="pcb-blue" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#1d4ed8"/>
+            <stop offset="100%" stop-color="#1e3a8a"/>
+          </linearGradient>
+        </defs>
+
+        <!-- Clean Light Canvas Background for High-Contrast Electronics Reading -->
+        <rect x="0" y="0" width="1340" height="845" rx="12" fill="#f8fafc" />
+        <rect x="0" y="0" width="1340" height="845" rx="12" fill="url(#grid)" />
+
+        <!-- ==================== POWER BUS RAILS ==================== -->
+        <g id="power-rails" data-group="power">
+          <!-- Left Breadboard 3.3V Rail -->
+          <rect x="444" y="102" width="10" height="632" rx="5" fill="#fee2e2" stroke="#ef4444" stroke-width="1.5"/>
+          <text x="449" y="94" text-anchor="middle" class="wire-tag" fill="#dc2626">3.3V</text>
+
+          <!-- Left Breadboard GND Rail -->
+          <rect x="468" y="102" width="10" height="686" rx="5" fill="#e2e8f0" stroke="#1e293b" stroke-width="1.5"/>
+          <text x="473" y="94" text-anchor="middle" class="wire-tag" fill="#0f172a">GND</text>
+
+          <!-- Right Breadboard 3.3V Rail (for OLED & DS3231) -->
+          <rect x="854" y="56" width="10" height="310" rx="5" fill="#fee2e2" stroke="#ef4444" stroke-width="1.5"/>
+          <text x="859" y="48" text-anchor="middle" class="wire-tag" fill="#dc2626">3.3V</text>
+
+          <!-- Right Breadboard Common GND Rail -->
+          <rect x="832" y="56" width="10" height="732" rx="5" fill="#e2e8f0" stroke="#1e293b" stroke-width="1.5"/>
+          <text x="837" y="48" text-anchor="middle" class="wire-tag" fill="#0f172a">GND</text>
+
+          <!-- Bottom Common GND Bus Bar -->
+          <path class="wire" data-group="power" data-desc="共地匯流排 (Common GND)：連接左側 GND 排、ESP32-S3 GND、右側 GND 排、LM2596S OUT- 與 SG90 棕線"
+            d="M 473 788 L 837 788" stroke="#0f172a" stroke-width="5"/>
+          <rect x="526" y="796" width="268" height="22" rx="6" fill="#0f172a"/>
+          <text x="660" y="811" text-anchor="middle" class="wire-tag" fill="#f8fafc">共地匯流排 Common GND（所有模組負極相通）</text>
+
+          <!-- ESP32 3V3 (J1 Pin1 y=148) -> Left 3.3V Rail & Top Bridge to Right 3.3V Rail -->
+          <path class="wire" data-group="power" data-desc="ESP32-S3 J1 第 1 針 [3V3] → 麵包板左/右側 3.3V 紅排（供電給感測器、OLED 與 DS3231）"
+            d="M 576 148 L 449 148 M 449 102 L 449 20 L 859 20 L 859 56" stroke="#ef4444" stroke-width="3"/>
+          <circle cx="449" cy="148" r="4" fill="#ef4444"/>
+
+          <!-- ESP32 J1 GND (Pin22 y=673) -> Left GND Rail -->
+          <path class="wire" data-group="power" data-desc="ESP32-S3 J1 第 22 針 [GND] → 左側共地 GND 排"
+            d="M 576 673 L 473 673" stroke="#0f172a" stroke-width="3.5"/>
+          <circle cx="473" cy="673" r="4" fill="#0f172a"/>
+
+          <!-- ESP32 J3 GND (Pin1 y=148 & Pin22 y=673) -> Right GND Rail -->
+          <path class="wire" data-group="power" data-desc="ESP32-S3 J3 第 1 針 [GND] → 右側共地 GND 排"
+            d="M 756 148 L 837 148" stroke="#0f172a" stroke-width="3"/>
+          <circle cx="837" cy="148" r="4" fill="#0f172a"/>
+          <path class="wire" data-group="power" data-desc="ESP32-S3 J3 第 22 針 [GND] → 右側共地 GND 排"
+            d="M 756 673 L 837 673" stroke="#0f172a" stroke-width="3.5"/>
+          <circle cx="837" cy="673" r="4" fill="#0f172a"/>
+        </g>
+
+        <!-- ==================== SIGNAL & MODULE WIRES ==================== -->
+
+        <!-- 1. KY-018 Photoresistor -> GPIO 4 (y=223) -->
+        <g data-group="sensors">
+          <path class="wire" data-group="sensors" data-desc="KY-018 光敏模組 [S / AO] → ESP32-S3 左側第 4 針 [GPIO 4]（ADC1，Wi-Fi 開啟仍可穩定讀取）"
+            d="M 284 114 L 408 114 L 408 223 L 576 223" stroke="#f59e0b" stroke-width="3"/>
+          <path class="wire" data-group="sensors" data-desc="KY-018 [VCC] → 3.3V 紅排（請勿接 5V）"
+            d="M 284 134 L 449 134" stroke="#ef4444" stroke-width="2.5"/>
+          <circle cx="449" cy="134" r="3.5" fill="#ef4444"/>
+          <path class="wire" data-group="sensors" data-desc="KY-018 [GND] → GND 共地排"
+            d="M 284 154 L 473 154" stroke="#0f172a" stroke-width="2.5"/>
+          <circle cx="473" cy="154" r="3.5" fill="#0f172a"/>
+        </g>
+
+        <!-- 2. DHT11 -> GPIO 5 (y=248) -->
+        <g data-group="sensors">
+          <path class="wire" data-group="sensors" data-desc="DHT11 溫溼度模組 [DATA] → ESP32-S3 左側第 5 針 [GPIO 5]"
+            d="M 284 236 L 392 236 L 392 248 L 576 248" stroke="#06b6d4" stroke-width="3"/>
+          <path class="wire" data-group="sensors" data-desc="DHT11 [VCC] → 3.3V 紅排"
+            d="M 284 256 L 449 256" stroke="#ef4444" stroke-width="2.5"/>
+          <circle cx="449" cy="256" r="3.5" fill="#ef4444"/>
+          <path class="wire" data-group="sensors" data-desc="DHT11 [GND] → GND 共地排"
+            d="M 284 276 L 473 276" stroke="#0f172a" stroke-width="2.5"/>
+          <circle cx="473" cy="276" r="3.5" fill="#0f172a"/>
+        </g>
+
+        <!-- 3. Three Tactile Buttons -> GPIO 15 (323), 16 (348), 17 (373) -->
+        <g data-group="buttons">
+          <path class="wire" data-group="buttons" data-desc="按鈕 1（確認服藥）左上腳 → ESP32-S3 左側第 8 針 [GPIO 15]（程式啟用 INPUT_PULLUP）"
+            d="M 356 364 L 576 364 L 576 364" stroke="none"/>
+          <path class="wire" data-group="buttons" data-desc="按鈕 1（確認服藥）對角腳 → ESP32-S3 左側第 8 針 [GPIO 15]"
+            d="M 356 360 L 404 360 L 404 323 L 576 323" stroke="#7c3aed" stroke-width="3"/>
+          <path class="wire" data-group="buttons" data-desc="按鈕 2（靜音／換頁）對角腳 → ESP32-S3 左側第 9 針 [GPIO 16]"
+            d="M 356 404 L 418 404 L 418 348 L 576 348" stroke="#9333ea" stroke-width="3"/>
+          <path class="wire" data-group="buttons" data-desc="按鈕 3（手動開關鎖）對角腳 → ESP32-S3 左側第 10 針 [GPIO 17]"
+            d="M 356 448 L 430 448 L 430 373 L 576 373" stroke="#c026d3" stroke-width="3"/>
+          <!-- Shared GND from all 3 buttons diagonal pins -->
+          <path class="wire" data-group="buttons" data-desc="三顆按鈕另一側對角腳 → 共接至 GND 共地排"
+            d="M 356 472 L 473 472" stroke="#0f172a" stroke-width="2.5"/>
+          <circle cx="473" cy="472" r="3.5" fill="#0f172a"/>
+        </g>
+
+        <!-- 4. KY-012 Buzzer -> GPIO 11 (y=548) -->
+        <g data-group="indicators">
+          <path class="wire" data-group="indicators" data-desc="KY-012 蜂鳴器 [S (+)] → ESP32-S3 左側第 17 針 [GPIO 11]"
+            d="M 284 548 L 576 548" stroke="#ec4899" stroke-width="3"/>
+          <path class="wire" data-group="indicators" data-desc="KY-012 蜂鳴器 [GND (-)] → GND 共地排"
+            d="M 284 574 L 473 574" stroke="#0f172a" stroke-width="2.5"/>
+          <circle cx="473" cy="574" r="3.5" fill="#0f172a"/>
+        </g>
+
+        <!-- 5. KY-016 RGB LED -> GPIO 12 (573), 13 (598), 14 (623) -->
+        <g data-group="indicators">
+          <path class="wire" data-group="indicators" data-desc="KY-016 RGB LED [R 紅] → ESP32-S3 左側第 18 針 [GPIO 12]"
+            d="M 284 652 L 392 652 L 392 573 L 576 573" stroke="#dc2626" stroke-width="3"/>
+          <path class="wire" data-group="indicators" data-desc="KY-016 RGB LED [G 綠] → ESP32-S3 左側第 19 針 [GPIO 13]"
+            d="M 284 674 L 406 674 L 406 598 L 576 598" stroke="#16a34a" stroke-width="3"/>
+          <path class="wire" data-group="indicators" data-desc="KY-016 RGB LED [B 藍] → ESP32-S3 左側第 20 針 [GPIO 14]"
+            d="M 284 696 L 420 696 L 420 623 L 576 623" stroke="#2563eb" stroke-width="3"/>
+          <path class="wire" data-group="indicators" data-desc="KY-016 RGB LED [- 共陰極] → GND 共地排"
+            d="M 284 718 L 473 718" stroke="#0f172a" stroke-width="2.5"/>
+          <circle cx="473" cy="718" r="3.5" fill="#0f172a"/>
+        </g>
+
+        <!-- 6. I2C Bus (GPIO 8 SDA y=423 & GPIO 9 SCL y=498) routed cleanly ABOVE ESP32-S3 to OLED & DS3231 -->
+        <g data-group="i2c">
+          <!-- SDA GPIO 8 -> Top channel y=34 -> Right x=884 -> OLED & DS3231 -->
+          <path class="wire" data-group="i2c" data-desc="I2C 匯流排 [SDA]：ESP32-S3 左側第 12 針 [GPIO 8] → 同時並聯 OLED [SDA] 與 DS3231 [SDA]"
+            d="M 576 423 L 516 423 L 516 34 L 882 34 L 882 148 L 932 148" stroke="#10b981" stroke-width="3"/>
+          <path class="wire rtc-only" data-group="i2c" data-desc="I2C [SDA] 分支 → DS3231 RTC [SDA]（與 OLED 共用 GPIO 8）"
+            d="M 882 148 L 882 308 L 932 308" stroke="#10b981" stroke-width="3"/>
+          <circle cx="882" cy="148" r="4" fill="#10b981" class="rtc-only"/>
+
+          <!-- SCL GPIO 9 -> Top channel y=48 -> Right x=900 -> OLED & DS3231 -->
+          <path class="wire" data-group="i2c" data-desc="I2C 匯流排 [SCL]：ESP32-S3 左側第 15 針 [GPIO 9] → 同時並聯 OLED [SCL] 與 DS3231 [SCL]"
+            d="M 576 498 L 532 498 L 532 48 L 900 48 L 900 128 L 932 128" stroke="#eab308" stroke-width="3"/>
+          <path class="wire rtc-only" data-group="i2c" data-desc="I2C [SCL] 分支 → DS3231 RTC [SCL]（與 OLED 共用 GPIO 9）"
+            d="M 900 128 L 900 288 L 932 288" stroke="#eab308" stroke-width="3"/>
+          <circle cx="900" cy="128" r="4" fill="#eab308" class="rtc-only"/>
+
+          <!-- OLED VCC & GND -->
+          <path class="wire" data-group="i2c" data-desc="0.91吋 OLED [VCC] → 右側 3.3V 紅排"
+            d="M 932 108 L 859 108" stroke="#ef4444" stroke-width="2.5"/>
+          <circle cx="859" cy="108" r="3.5" fill="#ef4444"/>
+          <path class="wire" data-group="i2c" data-desc="0.91吋 OLED [GND] → 右側共地 GND 排"
+            d="M 932 88 L 837 88" stroke="#0f172a" stroke-width="2.5"/>
+          <circle cx="837" cy="88" r="3.5" fill="#0f172a"/>
+
+          <!-- DS3231 VCC & GND -->
+          <path class="wire rtc-only" data-group="i2c" data-desc="DS3231 RTC [VCC] → 右側 3.3V 紅排"
+            d="M 932 268 L 859 268" stroke="#ef4444" stroke-width="2.5"/>
+          <circle cx="859" cy="268" r="3.5" fill="#ef4444" class="rtc-only"/>
+          <path class="wire rtc-only" data-group="i2c" data-desc="DS3231 RTC [GND] → 右側共地 GND 排"
+            d="M 932 248 L 837 248" stroke="#0f172a" stroke-width="2.5"/>
+          <circle cx="837" cy="248" r="3.5" fill="#0f172a" class="rtc-only"/>
+
+          <!-- Clean I2C Top Labels -->
+          <rect x="612" y="23" width="110" height="16" rx="4" fill="#ecfdf5" stroke="#10b981"/>
+          <text x="667" y="34" text-anchor="middle" class="wire-tag" fill="#047857">I2C SDA (GPIO 8)</text>
+          <rect x="612" y="41" width="110" height="16" rx="4" fill="#fefce8" stroke="#eab308"/>
+          <text x="667" y="52" text-anchor="middle" class="wire-tag" fill="#a16207">I2C SCL (GPIO 9)</text>
+        </g>
+
+        <!-- 7. SG90 Servo + LM2596S Independent 5.0V Power -->
+        <g data-group="servo">
+          <!-- PWM GPIO 10 (y=523) routed cleanly BELOW ESP32-S3 (y=766) -> Right x=884 -> SG90 Orange -->
+          <path class="wire" data-group="servo" data-desc="SG90 舵機 [橘色訊號線 PWM] ← ESP32-S3 左側第 16 針 [GPIO 10]"
+            d="M 576 523 L 500 523 L 500 766 L 884 766 L 884 656 L 932 656" stroke="#f97316" stroke-width="3.5"/>
+          <rect x="606" y="757" width="122" height="17" rx="4" fill="#fff7ed" stroke="#f97316"/>
+          <text x="667" y="769" text-anchor="middle" class="wire-tag" fill="#c2410c">SG90 PWM (GPIO 10)</text>
+
+          <!-- LM2596S OUT+ (5.0V) -> SG90 Red (VCC) ONLY! -->
+          <path class="wire" data-group="servo" data-desc="LM2596S [OUT+ 5.00V] → SG90 舵機 [紅線 VCC]（獨立供電，勿接 ESP32 3V3！）"
+            d="M 1020 554 L 1020 582 L 906 582 L 906 680 L 932 680" stroke="#b91c1c" stroke-width="4"/>
+          <rect x="930" y="566" width="128" height="18" rx="4" fill="#fef2f2" stroke="#b91c1c"/>
+          <text x="994" y="578" text-anchor="middle" class="wire-tag" fill="#991b1b">獨立 5.00V 僅供 SG90</text>
+
+          <!-- LM2596S OUT- (GND) -> Common GND Rail AND SG90 Brown (GND) -->
+          <path class="wire" data-group="servo" data-desc="LM2596S [OUT- GND] → 連接右側共地 GND 排，並供應 SG90 舵機 [棕線 GND]"
+            d="M 970 554 L 970 564 L 837 564 M 837 704 L 932 704" stroke="#78350f" stroke-width="4"/>
+          <circle cx="837" cy="564" r="4.5" fill="#0f172a"/>
+          <circle cx="837" cy="704" r="4.5" fill="#0f172a"/>
+        </g>
+
+        <!-- ==================== CENTER: ESP32-S3-DevKitC-1 N16R8 ==================== -->
+        <g id="esp32-board">
+          <!-- PCB Outline -->
+          <rect x="576" y="78" width="180" height="656" rx="10" fill="url(#pcb-black)" stroke="#334155" stroke-width="2"/>
+          <!-- Antenna Gold Trace Top -->
+          <rect x="614" y="72" width="104" height="18" rx="3" fill="#0f172a" stroke="#475569"/>
+          <path d="M 632 84 L 632 76 L 648 76 L 648 84 L 664 84 L 664 76 L 680 76 L 680 84 L 696 84" fill="none" stroke="#eab308" stroke-width="2"/>
+          <!-- Metal RF Shield -->
+          <rect x="606" y="92" width="120" height="114" rx="4" fill="url(#metal-shield)" stroke="#64748b" stroke-width="1.5"/>
+          <text x="666" y="136" text-anchor="middle" font-size="11" font-weight="800" fill="#1e293b">ESP32-S3</text>
+          <text x="666" y="152" text-anchor="middle" font-size="9.5" font-weight="700" fill="#334155">WROOM-1 N16R8</text>
+          <text x="666" y="168" text-anchor="middle" font-size="8.5" fill="#475569">16MB Flash / 8MB PSRAM</text>
+
+          <!-- Center Title & Onboard Parts -->
+          <text x="666" y="246" text-anchor="middle" font-size="11" font-weight="700" fill="#e2e8f0">DevKitC-1</text>
+          <text x="666" y="262" text-anchor="middle" font-size="9.5" fill="#94a3b8">左側 J1 排針 (22P)</text>
+          <text x="666" y="276" text-anchor="middle" font-size="9.5" fill="#94a3b8">右側 J3 排針 (22P)</text>
+
+          <!-- Onboard RGB LED + RST / BOOT Buttons -->
+          <rect x="656" y="612" width="20" height="20" rx="3" fill="#f8fafc" stroke="#94a3b8"/>
+          <circle cx="666" cy="622" r="5" fill="#38bdf8"/>
+          <text x="666" y="644" text-anchor="middle" font-size="8.5" fill="#94a3b8">RGB(48)</text>
+
+          <rect x="626" y="656" width="26" height="18" rx="3" fill="#cbd5e1" stroke="#64748b"/>
+          <text x="639" y="668" text-anchor="middle" font-size="8" font-weight="700" fill="#0f172a">RST</text>
+          <rect x="680" y="656" width="26" height="18" rx="3" fill="#cbd5e1" stroke="#64748b"/>
+          <text x="693" y="668" text-anchor="middle" font-size="8" font-weight="700" fill="#0f172a">BOOT</text>
+
+          <!-- Dual USB-C Ports -->
+          <rect x="606" y="710" width="44" height="32" rx="5" fill="#94a3b8" stroke="#475569" stroke-width="1.5"/>
+          <text x="628" y="730" text-anchor="middle" font-size="9" font-weight="800" fill="#0f172a">USB</text>
+          <rect x="682" y="710" width="44" height="32" rx="5" fill="#facc15" stroke="#ca8a04" stroke-width="2"/>
+          <text x="704" y="726" text-anchor="middle" font-size="9" font-weight="800" fill="#0f172a">UART</text>
+          <text x="704" y="737" text-anchor="middle" font-size="7.5" font-weight="700" fill="#713f12">燒錄插這</text>
+
+          <!-- J1 & J3 Pins rendered dynamically by script for 100% precision -->
+          <g id="esp32-pins"></g>
+        </g>
+
+        <!-- ==================== LEFT MODULES ==================== -->
+
+        <!-- KY-018 Photoresistor -->
+        <g class="module-box" data-group="sensors" data-desc="KY-018 光敏電阻模組：置於藥盒內部偵測開蓋進光量。S→GPIO4，VCC→3.3V，GND→GND">
+          <rect x="24" y="54" width="260" height="118" rx="10" fill="#ffffff" stroke="#f59e0b" stroke-width="2"/>
+          <rect x="24" y="54" width="260" height="28" rx="10" fill="#fef3c7"/>
+          <text x="36" y="73" class="mod-title" fill="#92400e">KY-018 光敏電阻模組（開盒偵測）</text>
+          <!-- Realistic LDR sensor illustration -->
+          <rect x="44" y="96" width="66" height="58" rx="6" fill="#1e293b"/>
+          <circle cx="77" cy="125" r="18" fill="#fef08a" stroke="#b45309" stroke-width="2"/>
+          <path d="M 65 119 Q 77 113 89 119 M 65 125 Q 77 131 89 125 M 65 131 Q 77 125 89 131" fill="none" stroke="#dc2626" stroke-width="2"/>
+          <text x="122" y="103" class="mod-sub" fill="#475569">置於藥盒內側避光處</text>
+          <!-- Pins -->
+          <text x="272" y="118" text-anchor="end" class="pin-label" fill="#d97706">S (AO) → GPIO 4</text>
+          <text x="272" y="138" text-anchor="end" class="pin-label" fill="#dc2626">VCC → 3.3V</text>
+          <text x="272" y="158" text-anchor="end" class="pin-label" fill="#0f172a">GND (-) → GND</text>
+          <circle cx="284" cy="114" r="4" fill="#f59e0b"/>
+          <circle cx="284" cy="134" r="4" fill="#ef4444"/>
+          <circle cx="284" cy="154" r="4" fill="#0f172a"/>
+        </g>
+
+        <!-- DHT11 Temp & Humidity -->
+        <g class="module-box" data-group="sensors" data-desc="DHT11 溫溼度模組：監控藥盒內防潮與過熱。DATA→GPIO5，VCC→3.3V，GND→GND">
+          <rect x="24" y="188" width="260" height="114" rx="10" fill="#ffffff" stroke="#06b6d4" stroke-width="2"/>
+          <rect x="24" y="188" width="260" height="28" rx="10" fill="#cffafe"/>
+          <text x="36" y="207" class="mod-title" fill="#155e75">DHT11 溫溼度模組（藥品保存監控）</text>
+          <!-- Blue DHT11 grid housing -->
+          <rect x="44" y="226" width="58" height="62" rx="4" fill="#0284c7" stroke="#0369a1" stroke-width="1.5"/>
+          <path d="M 54 234 V 280 M 66 234 V 280 M 78 234 V 280 M 90 234 V 280 M 50 244 H 96 M 50 256 H 96 M 50 268 H 96" stroke="#bae6fd" stroke-width="1.5"/>
+          <text x="114" y="232" class="mod-sub" fill="#475569">3針模組板（內建上拉）</text>
+          <text x="272" y="240" text-anchor="end" class="pin-label" fill="#0891b2">DATA → GPIO 5</text>
+          <text x="272" y="260" text-anchor="end" class="pin-label" fill="#dc2626">VCC (+) → 3.3V</text>
+          <text x="272" y="280" text-anchor="end" class="pin-label" fill="#0f172a">GND (-) → GND</text>
+          <circle cx="284" cy="236" r="4" fill="#06b6d4"/>
+          <circle cx="284" cy="256" r="4" fill="#ef4444"/>
+          <circle cx="284" cy="276" r="4" fill="#0f172a"/>
+        </g>
+
+        <!-- Three 4-Leg Tactile Push Buttons -->
+        <g class="module-box" data-group="buttons" data-desc="三顆四腳微動按鈕：一律採「對角兩腳」接線（一腳接 GPIO、對角腳接 GND），避免誤接同側短路！">
+          <rect x="24" y="318" width="332" height="176" rx="10" fill="#ffffff" stroke="#7c3aed" stroke-width="2"/>
+          <rect x="24" y="318" width="332" height="28" rx="10" fill="#f3e8ff"/>
+          <text x="36" y="337" class="mod-title" fill="#581c87">四腳微動按鈕 × 3（務必接對角兩腳！）</text>
+
+          <!-- Button 1 -->
+          <rect x="42" y="354" width="28" height="28" rx="4" fill="#cbd5e1" stroke="#475569"/>
+          <circle cx="56" cy="368" r="8" fill="#1e293b"/>
+          <circle cx="42" cy="358" r="3" fill="#7c3aed"/>
+          <circle cx="70" cy="378" r="3" fill="#0f172a"/>
+          <text x="84" y="365" class="pin-label" fill="#6d28d9">鍵1：確認已服藥 → GPIO 15</text>
+          <text x="84" y="379" class="mod-sub" fill="#64748b">對角腳接 GND（不需外接電阻）</text>
+          <circle cx="356" cy="360" r="4" fill="#7c3aed"/>
+
+          <!-- Button 2 -->
+          <rect x="42" y="396" width="28" height="28" rx="4" fill="#cbd5e1" stroke="#475569"/>
+          <circle cx="56" cy="410" r="8" fill="#1e293b"/>
+          <circle cx="42" cy="400" r="3" fill="#9333ea"/>
+          <circle cx="70" cy="420" r="3" fill="#0f172a"/>
+          <text x="84" y="407" class="pin-label" fill="#7e22ce">鍵2：靜音／換頁 → GPIO 16</text>
+          <text x="84" y="421" class="mod-sub" fill="#64748b">對角腳接 GND</text>
+          <circle cx="356" cy="404" r="4" fill="#9333ea"/>
+
+          <!-- Button 3 -->
+          <rect x="42" y="438" width="28" height="28" rx="4" fill="#cbd5e1" stroke="#475569"/>
+          <circle cx="56" cy="452" r="8" fill="#1e293b"/>
+          <circle cx="42" cy="442" r="3" fill="#c026d3"/>
+          <circle cx="70" cy="462" r="3" fill="#0f172a"/>
+          <text x="84" y="449" class="pin-label" fill="#a21caf">鍵3：手動開關鎖 → GPIO 17</text>
+          <text x="84" y="463" class="mod-sub" fill="#64748b">三顆按鈕的另一對角腳共接 GND</text>
+          <circle cx="356" cy="448" r="4" fill="#c026d3"/>
+          <circle cx="356" cy="472" r="4" fill="#0f172a"/>
+          <text x="344" y="485" text-anchor="end" class="pin-label" fill="#0f172a">3鍵共接 → GND</text>
+        </g>
+
+        <!-- KY-012 Buzzer -->
+        <g class="module-box" data-group="indicators" data-desc="KY-012 有源蜂鳴器模組：服藥提醒音與過熱警報音。S→GPIO11，GND→GND">
+          <rect x="24" y="512" width="260" height="90" rx="10" fill="#ffffff" stroke="#ec4899" stroke-width="2"/>
+          <rect x="24" y="512" width="260" height="26" rx="10" fill="#fce7f3"/>
+          <text x="36" y="530" class="mod-title" fill="#9d174d">KY-012 蜂鳴器模組（提醒／警報）</text>
+          <circle cx="64" cy="568" r="22" fill="#0f172a" stroke="#475569" stroke-width="2"/>
+          <circle cx="64" cy="568" r="6" fill="#334155"/>
+          <text x="74" y="556" font-size="10" font-weight="800" fill="#f8fafc">+</text>
+          <text x="272" y="552" text-anchor="end" class="pin-label" fill="#db2777">S (+) → GPIO 11</text>
+          <text x="272" y="578" text-anchor="end" class="pin-label" fill="#0f172a">GND (-) → GND</text>
+          <circle cx="284" cy="548" r="4" fill="#ec4899"/>
+          <circle cx="284" cy="574" r="4" fill="#0f172a"/>
+        </g>
+
+        <!-- KY-016 RGB LED -->
+        <g class="module-box" data-group="indicators" data-desc="KY-016 RGB LED 模組（共陰極）：綠=正常、藍=待服藥、黃=離線/警示、紅=嚴重異常。R/G/B→GPIO12/13/14，-→GND">
+          <rect x="24" y="616" width="260" height="122" rx="10" fill="#ffffff" stroke="#3b82f6" stroke-width="2"/>
+          <rect x="24" y="616" width="260" height="26" rx="10" fill="#dbeafe"/>
+          <text x="36" y="634" class="mod-title" fill="#1e40af">KY-016 RGB LED（狀態燈號）</text>
+          <!-- LED dome -->
+          <circle cx="66" cy="686" r="22" fill="#f1f5f9" stroke="#94a3b8" stroke-width="2"/>
+          <circle cx="59" cy="682" r="5" fill="#ef4444"/>
+          <circle cx="66" cy="692" r="5" fill="#22c55e"/>
+          <circle cx="73" cy="682" r="5" fill="#3b82f6"/>
+          <text x="272" y="656" text-anchor="end" class="pin-label" fill="#dc2626">R (紅) → GPIO 12</text>
+          <text x="272" y="678" text-anchor="end" class="pin-label" fill="#16a34a">G (綠) → GPIO 13</text>
+          <text x="272" y="700" text-anchor="end" class="pin-label" fill="#2563eb">B (藍) → GPIO 14</text>
+          <text x="272" y="722" text-anchor="end" class="pin-label" fill="#0f172a">- (GND) → GND</text>
+          <circle cx="284" cy="652" r="4" fill="#dc2626"/>
+          <circle cx="284" cy="674" r="4" fill="#16a34a"/>
+          <circle cx="284" cy="696" r="4" fill="#2563eb"/>
+          <circle cx="284" cy="718" r="4" fill="#0f172a"/>
+        </g>
+
+        <!-- ==================== RIGHT MODULES ==================== -->
+
+        <!-- 0.91" OLED Display -->
+        <g class="module-box" data-group="i2c" data-desc="0.91吋 4針 I2C OLED (SSD1306, 0x3C)：GND→GND、VCC→3.3V、SCL→GPIO9、SDA→GPIO8">
+          <rect x="932" y="54" width="380" height="122" rx="10" fill="#ffffff" stroke="#10b981" stroke-width="2"/>
+          <rect x="932" y="54" width="380" height="26" rx="10" fill="#d1fae5"/>
+          <text x="944" y="72" class="mod-title" fill="#065f46">0.91 吋 4 針 OLED (I2C 0x3C)</text>
+          <!-- Pins left -->
+          <circle cx="932" cy="88" r="4" fill="#0f172a"/>
+          <circle cx="932" cy="108" r="4" fill="#ef4444"/>
+          <circle cx="932" cy="128" r="4" fill="#eab308"/>
+          <circle cx="932" cy="148" r="4" fill="#10b981"/>
+          <text x="944" y="92" class="pin-label" fill="#0f172a">GND ← GND</text>
+          <text x="944" y="112" class="pin-label" fill="#dc2626">VCC ← 3.3V</text>
+          <text x="944" y="132" class="pin-label" fill="#a16207">SCL ← GPIO 9</text>
+          <text x="944" y="152" class="pin-label" fill="#059669">SDA ← GPIO 8</text>
+          <!-- OLED Screen Preview -->
+          <rect x="1068" y="94" width="224" height="64" rx="6" fill="#020617" stroke="#334155" stroke-width="2"/>
+          <text x="1080" y="114" font-family="monospace" font-size="11" fill="#38bdf8">08:00 WiFi LOCK</text>
+          <text x="1080" y="131" font-family="monospace" font-size="11" fill="#f8fafc">T:25.4C H:52% OK</text>
+          <text x="1080" y="148" font-family="monospace" font-size="11" fill="#4ade80">Lid:SHUT  Q:0</text>
+        </g>
+
+        <!-- DS3231 RTC (Optional Expansion) -->
+        <g class="module-box rtc-only" data-group="i2c" data-desc="[選配擴充] DS3231 精準時鐘模組：與 OLED 並聯共用 GPIO 8 (SDA) 與 GPIO 9 (SCL)，斷網仍能準時開鎖！">
+          <rect x="932" y="200" width="380" height="128" rx="10" fill="#ffffff" stroke="#10b981" stroke-width="2" stroke-dasharray="6,4"/>
+          <rect x="932" y="200" width="380" height="26" rx="10" fill="#ecfdf5"/>
+          <text x="944" y="218" class="mod-title" fill="#065f46">[建議擴充] DS3231 RTC 時鐘（共用 I2C）</text>
+          <circle cx="932" cy="248" r="4" fill="#0f172a"/>
+          <circle cx="932" cy="268" r="4" fill="#ef4444"/>
+          <circle cx="932" cy="288" r="4" fill="#eab308"/>
+          <circle cx="932" cy="308" r="4" fill="#10b981"/>
+          <text x="944" y="252" class="pin-label" fill="#0f172a">GND ← GND</text>
+          <text x="944" y="272" class="pin-label" fill="#dc2626">VCC ← 3.3V</text>
+          <text x="944" y="292" class="pin-label" fill="#a16207">SCL ← GPIO 9 (並聯)</text>
+          <text x="944" y="312" class="pin-label" fill="#059669">SDA ← GPIO 8 (並聯)</text>
+          <!-- CR2032 Coin Cell Graphic -->
+          <rect x="1142" y="238" width="144" height="74" rx="6" fill="#1d4ed8"/>
+          <circle cx="1214" cy="275" r="28" fill="#e2e8f0" stroke="#94a3b8" stroke-width="2"/>
+          <text x="1214" y="273" text-anchor="middle" font-size="9" font-weight="800" fill="#334155">CR2032</text>
+          <text x="1214" y="285" text-anchor="middle" font-size="8" fill="#64748b">斷網不斷時</text>
+        </g>
+
+        <!-- External Power + LM2596S Buck Converter -->
+        <g class="module-box" data-group="servo" data-desc="LM2596S 降壓穩壓模組：輸入 9V–12V 直流電源，調校旋鈕使輸出穩定 5.00V 獨立供應 SG90 舵機，且 OUT- 必須與 ESP32 共地！">
+          <rect x="932" y="362" width="380" height="192" rx="10" fill="#ffffff" stroke="#b91c1c" stroke-width="2.5"/>
+          <rect x="932" y="362" width="380" height="28" rx="10" fill="#fee2e2"/>
+          <text x="944" y="381" class="mod-title" fill="#991b1b">LM2596S 獨立 5.00V 穩壓模組（防 ESP32 重啟）</text>
+
+          <!-- LM2596S Blue PCB Visual -->
+          <rect x="948" y="404" width="212" height="122" rx="6" fill="url(#pcb-blue)" stroke="#1e3a8a" stroke-width="1.5"/>
+          <!-- Capacitors & Inductor -->
+          <circle cx="978" cy="436" r="14" fill="#0f172a" stroke="#94a3b8" stroke-width="2"/>
+          <circle cx="1128" cy="436" r="14" fill="#0f172a" stroke="#94a3b8" stroke-width="2"/>
+          <rect x="1032" y="416" width="44" height="40" rx="5" fill="#334155" stroke="#94a3b8"/>
+          <text x="1054" y="440" text-anchor="middle" font-size="11" font-weight="800" fill="#e2e8f0">330</text>
+          <!-- Blue Potentiometer -->
+          <rect x="1030" y="472" width="48" height="32" rx="3" fill="#2563eb" stroke="#93c5fd" stroke-width="1.5"/>
+          <circle cx="1042" cy="488" r="6" fill="#facc15" stroke="#ca8a04"/>
+          <line x1="1038" y1="488" x2="1046" y2="488" stroke="#713f12" stroke-width="1.5"/>
+          <text x="1062" y="492" text-anchor="middle" font-size="8.5" font-weight="700" fill="#ffffff">調5.0V</text>
+
+          <!-- OUT- / OUT+ Pads bottom -->
+          <circle cx="970" cy="554" r="5" fill="#78350f" stroke="#ffffff" stroke-width="1.5"/>
+          <text x="970" y="542" text-anchor="middle" class="wire-tag" fill="#f8fafc">OUT-</text>
+          <circle cx="1020" cy="554" r="5" fill="#dc2626" stroke="#ffffff" stroke-width="1.5"/>
+          <text x="1020" y="542" text-anchor="middle" class="wire-tag" fill="#fca5a5">OUT+</text>
+
+          <!-- External 9V-12V Power Input Box -->
+          <rect x="1182" y="408" width="114" height="114" rx="8" fill="#fefce8" stroke="#ca8a04" stroke-width="2"/>
+          <text x="1239" y="432" text-anchor="middle" class="mod-title" fill="#854d0e">外部電源</text>
+          <text x="1239" y="452" text-anchor="middle" class="pin-label" fill="#a16207">9V ~ 12V DC</text>
+          <text x="1239" y="472" text-anchor="middle" class="mod-sub" fill="#713f12">變壓器 或</text>
+          <text x="1239" y="488" text-anchor="middle" class="mod-sub" fill="#713f12">18650 × 2 串聯</text>
+          <text x="1239" y="510" text-anchor="middle" class="wire-tag" fill="#dc2626">IN+ / IN-</text>
+          <!-- Input wires -->
+          <path d="M 1182 444 L 1160 444" stroke="#dc2626" stroke-width="3.5"/>
+          <path d="M 1182 486 L 1160 486" stroke="#0f172a" stroke-width="3.5"/>
+        </g>
+
+        <!-- SG90 180° Servo Motor -->
+        <g class="module-box" data-group="servo" data-desc="SG90 180° 舵機（防誤服鎖扣）：橘線→GPIO10、紅線→LM2596S OUT+(5V)、棕線→共地 GND">
+          <rect x="932" y="606" width="380" height="132" rx="10" fill="#ffffff" stroke="#f97316" stroke-width="2"/>
+          <rect x="932" y="606" width="380" height="26" rx="10" fill="#ffedd5"/>
+          <text x="944" y="624" class="mod-title" fill="#9a3412">SG90 180° 舵機（藥盒防誤服鎖扣）</text>
+
+          <!-- 3-color wire labels -->
+          <circle cx="932" cy="656" r="4.5" fill="#f97316"/>
+          <circle cx="932" cy="680" r="4.5" fill="#b91c1c"/>
+          <circle cx="932" cy="704" r="4.5" fill="#78350f"/>
+          <text x="944" y="660" class="pin-label" fill="#ea580c">橘線 (PWM) ← GPIO 10</text>
+          <text x="944" y="684" class="pin-label" fill="#b91c1c">紅線 (5V) ← LM2596S OUT+</text>
+          <text x="944" y="708" class="pin-label" fill="#78350f">棕線 (GND) ← 共地 GND</text>
+
+          <!-- Blue SG90 Body + White Horn -->
+          <rect x="1152" y="646" width="114" height="68" rx="6" fill="#2563eb" stroke="#1d4ed8" stroke-width="2"/>
+          <rect x="1142" y="662" width="134" height="12" rx="2" fill="#3b82f6"/>
+          <circle cx="1238" cy="674" r="14" fill="#f8fafc" stroke="#cbd5e1" stroke-width="2"/>
+          <rect x="1232" y="640" width="12" height="36" rx="5" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5"/>
+          <circle cx="1238" cy="674" r="4" fill="#94a3b8"/>
+          <text x="1192" y="698" text-anchor="middle" font-size="11" font-weight="800" fill="#dbeafe">SG90</text>
+        </g>
+      </svg>
+    </div>
+
+    <!-- Step-by-Step Interactive Wiring Checklist -->
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4">
+      <div class="flex items-center justify-between gap-2 mb-3">
+        <h2 class="text-sm font-bold">實體接線防呆檢核清單（邊接邊打勾）</h2>
+        <span id="progress-badge" class="text-xs font-mono px-2.5 py-0.5 rounded-full bg-[var(--content)] border border-[var(--border)]">0 / 8 完成</span>
+      </div>
+      <div id="checklist" class="grid grid-cols-1 md:grid-cols-2 gap-2 text-xs"></div>
+    </div>
+  </div>
+
+  <script>
+    // Official Espressif ESP32-S3-DevKitC-1 N16R8 J1 (Left) and J3 (Right) Pinouts
+    const J1_PINS = [
+      { label: "3V3", color: "#ef4444", used: true, group: "power" },
+      { label: "3V3", color: "#ef4444", used: false },
+      { label: "RST", color: "#94a3b8", used: false },
+      { label: "4",   color: "#f59e0b", used: true, group: "sensors", tag: "LDR" },
+      { label: "5",   color: "#06b6d4", used: true, group: "sensors", tag: "DHT" },
+      { label: "6",   color: "#64748b", used: false },
+      { label: "7",   color: "#64748b", used: false },
+      { label: "15",  color: "#7c3aed", used: true, group: "buttons", tag: "鍵1" },
+      { label: "16",  color: "#9333ea", used: true, group: "buttons", tag: "鍵2" },
+      { label: "17",  color: "#c026d3", used: true, group: "buttons", tag: "鍵3" },
+      { label: "18",  color: "#64748b", used: false },
+      { label: "8",   color: "#10b981", used: true, group: "i2c", tag: "SDA" },
+      { label: "3",   color: "#64748b", used: false },
+      { label: "46",  color: "#64748b", used: false },
+      { label: "9",   color: "#eab308", used: true, group: "i2c", tag: "SCL" },
+      { label: "10",  color: "#f97316", used: true, group: "servo", tag: "PWM" },
+      { label: "11",  color: "#ec4899", used: true, group: "indicators", tag: "BUZ" },
+      { label: "12",  color: "#dc2626", used: true, group: "indicators", tag: "R" },
+      { label: "13",  color: "#16a34a", used: true, group: "indicators", tag: "G" },
+      { label: "14",  color: "#2563eb", used: true, group: "indicators", tag: "B" },
+      { label: "5V",  color: "#f87171", used: false },
+      { label: "GND", color: "#0f172a", used: true, group: "power" }
+    ];
+
+    const J3_PINS = [
+      { label: "GND", color: "#0f172a", used: true, group: "power" },
+      { label: "TX",  color: "#64748b", used: false },
+      { label: "RX",  color: "#64748b", used: false },
+      { label: "1",   color: "#64748b", used: false },
+      { label: "2",   color: "#64748b", used: false },
+      { label: "42",  color: "#64748b", used: false },
+      { label: "41",  color: "#64748b", used: false },
+      { label: "40",  color: "#64748b", used: false },
+      { label: "39",  color: "#64748b", used: false },
+      { label: "38",  color: "#64748b", used: false },
+      { label: "37",  color: "#ef4444", warn: "PSRAM" },
+      { label: "36",  color: "#ef4444", warn: "PSRAM" },
+      { label: "35",  color: "#ef4444", warn: "PSRAM" },
+      { label: "0",   color: "#64748b", used: false },
+      { label: "45",  color: "#64748b", used: false },
+      { label: "48",  color: "#64748b", used: false },
+      { label: "47",  color: "#64748b", used: false },
+      { label: "21",  color: "#64748b", used: false },
+      { label: "20",  color: "#64748b", used: false },
+      { label: "19",  color: "#64748b", used: false },
+      { label: "GND", color: "#0f172a", used: false },
+      { label: "GND", color: "#0f172a", used: true, group: "power" }
+    ];
+
+    const svgNS = "http://www.w3.org/2000/svg";
+    const pinsContainer = document.getElementById("esp32-pins");
+
+    function createEl(tag, attrs, text) {
+      const el = document.createElementNS(svgNS, tag);
+      for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+      if (text !== undefined) el.textContent = text;
+      return el;
+    }
+
+    J1_PINS.forEach((p, i) => {
+      const y = 148 + i * 25;
+      pinsContainer.appendChild(createEl("rect", {
+        x: 572, y: y - 5, width: 12, height: 10, rx: 2,
+        fill: p.used ? p.color : "#facc15",
+        stroke: "#0f172a", "stroke-width": p.used ? "1.5" : "0.8"
+      }));
+      pinsContainer.appendChild(createEl("text", {
+        x: 590, y: y + 3.5, class: "pin-label",
+        fill: p.used ? "#f8fafc" : "#94a3b8"
+      }, p.label));
+      if (p.tag) {
+        pinsContainer.appendChild(createEl("text", {
+          x: 616, y: y + 3, "font-size": "8.5", "font-weight": "700",
+          fill: p.color
+        }, p.tag));
+      }
+    });
+
+    J3_PINS.forEach((p, i) => {
+      const y = 148 + i * 25;
+      pinsContainer.appendChild(createEl("rect", {
+        x: 748, y: y - 5, width: 12, height: 10, rx: 2,
+        fill: p.used ? "#0f172a" : (p.warn ? "#7f1d1d" : "#facc15"),
+        stroke: p.warn ? "#ef4444" : "#0f172a", "stroke-width": "1"
+      }));
+      pinsContainer.appendChild(createEl("text", {
+        x: 742, y: y + 3.5, "text-anchor": "end", class: "pin-label",
+        fill: p.used ? "#f8fafc" : (p.warn ? "#fca5a5" : "#94a3b8")
+      }, p.label));
+      if (p.warn) {
+        pinsContainer.appendChild(createEl("text", {
+          x: 718, y: y + 3, "text-anchor": "end", "font-size": "8", "font-weight": "700",
+          fill: "#f87171"
+        }, "勿接"));
+      }
+    });
+
+    // Interactive group filtering
+    const filterButtons = document.querySelectorAll(".filter-btn");
+    const infoText = document.getElementById("info-text");
+
+    function applyFilter(group) {
+      filterButtons.forEach((btn) => {
+        const active = btn.dataset.group === group;
+        btn.className = active
+          ? "filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold border border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer"
+          : "filter-btn px-3 py-1.5 rounded-lg text-xs font-medium border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--accent)] cursor-pointer";
+      });
+
+      const targets = document.querySelectorAll(".wire, .module-box");
+      targets.forEach((el) => {
+        el.classList.remove("dimmed", "highlighted");
+        if (group === "all") return;
+        const g = el.getAttribute("data-group");
+        if (g === group) {
+          el.classList.add("highlighted");
+        } else {
+          el.classList.add("dimmed");
+        }
+      });
+
+      const groupDesc = {
+        all: "顯示全部接線。點選任一條線或模組可查看詳細腳位說明。",
+        power: "【步驟 1 電源與共地】先拉好麵包板 3.3V 紅排（接 J1 第 1 針 3V3）與共地 GND 黑排（接 J1 第 22 針與 J3 GND）。",
+        servo: "【步驟 2 舵機與穩壓】先將 LM2596S 調壓至 5.00V 再接 SG90 紅線；OUT- 接 SG90 棕線與共地 GND；SG90 橘線接 GPIO 10。",
+        i2c: "【步驟 3 I2C 匯流排】GPIO 8 = SDA、GPIO 9 = SCL，OLED 與選配 DS3231 並聯在同一組 I2C 線上並接 3.3V/GND。",
+        sensors: "【步驟 4 環境與開盒感測】KY-018 AO 接 GPIO 4（ADC1）；DHT11 DATA 接 GPIO 5；兩者皆接 3.3V 與 GND。",
+        buttons: "【步驟 5 三顆四腳按鈕】每顆按鈕只接「對角兩腳」：一腳接 GPIO 15 / 16 / 17，另一對角腳共接 GND。",
+        indicators: "【步驟 6 聲光提醒】KY-012 蜂鳴器 S 接 GPIO 11；KY-016 RGB 依序接 R=GPIO12、G=GPIO13、B=GPIO14，- 接 GND。"
+      };
+      infoText.textContent = groupDesc[group] || groupDesc.all;
+    }
+
+    filterButtons.forEach((btn) => btn.addEventListener("click", () => applyFilter(btn.dataset.group)));
+
+    document.querySelectorAll("[data-desc]").forEach((el) => {
+      el.addEventListener("click", () => {
+        infoText.textContent = "目前選取：" + el.getAttribute("data-desc");
+      });
+    });
+
+    // Toggle Optional DS3231 RTC
+    const rtcToggle = document.getElementById("toggle-rtc");
+    rtcToggle.addEventListener("change", () => {
+      document.querySelectorAll(".rtc-only").forEach((el) => {
+        el.style.display = rtcToggle.checked ? "" : "none";
+      });
+    });
+
+    // Export high-res SVG
+    document.getElementById("btn-export-svg").addEventListener("click", () => {
+      const svg = document.getElementById("wiring-svg");
+      const clone = svg.cloneNode(true);
+      clone.querySelectorAll(".dimmed").forEach((n) => n.classList.remove("dimmed"));
+      const serializer = new XMLSerializer();
+      const source = '<?xml version="1.0" encoding="UTF-8"?>\n' + serializer.serializeToString(clone);
+      const blob = new Blob([source], { type: "image/svg+xml;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "mediguard-esp32s3-wiring.svg";
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    // Interactive Checklist
+    const STEPS = [
+      { id: "s1", group: "servo", text: "1. 單獨接 9V–12V 給 LM2596S，用三用電表旋轉旋鈕調到 5.00V 後斷電" },
+      { id: "s2", group: "power", text: "2. 接好麵包板 3.3V 紅排（J1 Pin1）與共地 GND 黑排（J1 Pin22 + LM2596S OUT-）" },
+      { id: "s3", group: "servo", text: "3. 接 SG90：紅線→LM2596S OUT+(5V)、棕線→共地 GND、橘線→GPIO 10" },
+      { id: "s4", group: "i2c", text: "4. 接 0.91吋 OLED（與選配 DS3231）：SDA→GPIO 8、SCL→GPIO 9、VCC→3.3V、GND→GND" },
+      { id: "s5", group: "sensors", text: "5. 接 KY-018 光敏（S→GPIO 4）與 DHT11（DATA→GPIO 5），VCC 皆接 3.3V" },
+      { id: "s6", group: "buttons", text: "6. 接三顆四腳按鈕「對角兩腳」：確認鍵→GPIO 15、靜音鍵→GPIO 16、手動鍵→GPIO 17，對角接 GND" },
+      { id: "s7", group: "indicators", text: "7. 接 KY-012 蜂鳴器（S→GPIO 11）與 KY-016 RGB（R/G/B→GPIO 12/13/14，-→GND）" },
+      { id: "s8", group: "all", text: "8. 確認右側 GPIO 35–37 空接未插線，將 USB-C 插入板子右側 UART 孔準備燒錄" }
+    ];
+
+    const checklistEl = document.getElementById("checklist");
+    const progressBadge = document.getElementById("progress-badge");
+    const checkedSet = new Set();
+
+    STEPS.forEach((step) => {
+      const label = document.createElement("label");
+      label.className = "flex items-start gap-2 p-2 rounded-lg border border-[var(--border)] bg-[var(--content)] cursor-pointer hover:border-[var(--primary)]";
+      label.innerHTML = `<input type="checkbox" class="mt-0.5 accent-[var(--primary)]" /><span>${step.text}</span>`;
+      const cb = label.querySelector("input");
+      cb.addEventListener("change", () => {
+        if (cb.checked) checkedSet.add(step.id); else checkedSet.delete(step.id);
+        progressBadge.textContent = `${checkedSet.size} / ${STEPS.length} 完成`;
+        applyFilter(step.group);
+      });
+      checklistEl.appendChild(label);
+    });
+  </script>
+</body>
+</html>
